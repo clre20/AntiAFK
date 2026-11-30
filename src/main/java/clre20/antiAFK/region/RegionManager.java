@@ -79,14 +79,14 @@ public final class RegionManager {
             for (String key : section.getKeys(false)) {
                 ConfigurationSection r = section.getConfigurationSection(key);
                 if (r == null || !Region.NAME_PATTERN.matcher(key).matches()) {
-                    plugin.getLogger().warning("regions.yml 中的範圍 " + key + " 名稱或格式無效，已略過。");
+                    plugin.getLogger().warning(clre20.antiAFK.config.ConsoleText.t("region-invalid", "region", key));
                     continue;
                 }
                 String world = r.getString("world");
                 List<Integer> min = r.getIntegerList("min");
                 List<Integer> max = r.getIntegerList("max");
                 if (world == null || min.size() != 3 || max.size() != 3) {
-                    plugin.getLogger().warning("regions.yml 中的範圍 " + key + " 座標缺失，已略過。");
+                    plugin.getLogger().warning(clre20.antiAFK.config.ConsoleText.t("region-no-coords", "region", key));
                     continue;
                 }
                 ZoneMode mode = ZoneMode.parse(r.getString("mode"), ZoneMode.DENY);
@@ -104,7 +104,7 @@ public final class RegionManager {
         }
         rebuildIndex();
         dirty = false;
-        plugin.getLogger().info("已載入 " + regions.size() + " 個範圍。");
+        plugin.getLogger().info(clre20.antiAFK.config.ConsoleText.t("regions-loaded", "count", regions.size()));
     }
 
     public void startAutoSave() {
@@ -174,7 +174,7 @@ public final class RegionManager {
                     Files.move(tmp, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 }
             } catch (IOException e) {
-                plugin.getLogger().log(Level.SEVERE, "無法儲存 " + FILE_NAME, e);
+                plugin.getLogger().log(Level.SEVERE, clre20.antiAFK.config.ConsoleText.t("save-failed", "file", FILE_NAME), e);
             }
         }
     }

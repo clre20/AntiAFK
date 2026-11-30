@@ -30,6 +30,7 @@ public final class AntiAFK extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        clre20.antiAFK.config.ConsoleText.init(this);
         configManager = new ConfigManager(this);
         messageManager = new MessageManager(this);
         configManager.load();
@@ -64,7 +65,7 @@ public final class AntiAFK extends JavaPlugin {
         } else if (configManager.isUpdateCheckOnStartup()) {
             updateChecker.checkOnStartup();
         }
-        getLogger().info("AntiAFK v" + getPluginMeta().getVersion() + " 已啟用。");
+        getLogger().info(clre20.antiAFK.config.ConsoleText.t("enabled", "version", getPluginMeta().getVersion()));
     }
 
     @Override

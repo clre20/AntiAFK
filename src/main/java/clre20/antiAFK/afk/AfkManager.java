@@ -249,7 +249,7 @@ public final class AfkManager {
         String safeName = SAFE_NAME.matcher(action.playerName()).matches()
                 ? action.playerName() : action.uuid().toString();
         if (!safeName.equals(action.playerName())) {
-            plugin.getLogger().warning("玩家名稱含有特殊字元，掛機指令中的 %player% 已改用 UUID：" + action.uuid());
+            plugin.getLogger().warning(clre20.antiAFK.config.ConsoleText.t("unsafe-name", "uuid", action.uuid()));
         }
         for (String raw : action.profile().commands()) {
             String command = raw
@@ -260,11 +260,11 @@ public final class AfkManager {
             try {
                 Bukkit.dispatchCommand(console, command);
             } catch (RuntimeException e) {
-                plugin.getLogger().log(Level.WARNING, "執行掛機指令失敗：" + command, e);
+                plugin.getLogger().log(Level.WARNING, clre20.antiAFK.config.ConsoleText.t("command-failed", "command", command), e);
             }
         }
-        plugin.getLogger().info(action.playerName() + " 在 " + regionName + "（" + action.world()
-                + "）掛機，已執行動作組 " + action.profile().name() + "。");
+        plugin.getLogger().info(clre20.antiAFK.config.ConsoleText.t("afk-action", "player", action.playerName(), "region", regionName,
+                "world", action.world(), "profile", action.profile().name()));
     }
 
     private record PendingAction(String playerName, UUID uuid, Region region, String world,

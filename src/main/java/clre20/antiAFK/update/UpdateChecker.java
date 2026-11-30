@@ -63,13 +63,13 @@ public final class UpdateChecker {
     public void checkOnStartup() {
         check(result -> {
             switch (result.status()) {
-                case OUTDATED -> plugin.getLogger().warning("發現新版本 v" + result.latest()
-                        + "（目前 v" + result.current() + "）：" + RELEASES_URL);
-                case UP_TO_DATE -> plugin.getLogger().info("目前已是最新版本 v" + result.current() + "。");
-                case DEV_BUILD -> plugin.getLogger().info("目前版本 v" + result.current()
-                        + " 比 GitHub 最新版 v" + result.latest() + " 新（開發版）。");
-                case NO_RELEASE -> plugin.getLogger().info("GitHub 尚未發布任何 Release。");
-                case FAILED -> plugin.getLogger().warning("檢查更新失敗，請稍後再試。");
+                case OUTDATED -> plugin.getLogger().warning(clre20.antiAFK.config.ConsoleText.t("update-newer",
+                        "latest", result.latest(), "current", result.current(), "url", RELEASES_URL));
+                case UP_TO_DATE -> plugin.getLogger().info(clre20.antiAFK.config.ConsoleText.t("update-latest", "current", result.current()));
+                case DEV_BUILD -> plugin.getLogger().info(clre20.antiAFK.config.ConsoleText.t("update-dev",
+                        "current", result.current(), "latest", result.latest()));
+                case NO_RELEASE -> plugin.getLogger().info(clre20.antiAFK.config.ConsoleText.t("update-no-release"));
+                case FAILED -> plugin.getLogger().warning(clre20.antiAFK.config.ConsoleText.t("update-failed"));
             }
         });
     }
@@ -117,7 +117,7 @@ public final class UpdateChecker {
                 try {
                     cb.accept(result);
                 } catch (RuntimeException e) {
-                    plugin.getLogger().log(Level.WARNING, "處理更新檢查結果時發生錯誤", e);
+                    plugin.getLogger().log(Level.WARNING, clre20.antiAFK.config.ConsoleText.t("update-callback-error"), e);
                 }
             }
         });
@@ -134,7 +134,7 @@ public final class UpdateChecker {
             Status status = cmp < 0 ? Status.OUTDATED : cmp > 0 ? Status.DEV_BUILD : Status.UP_TO_DATE;
             return new Result(status, currentVersion, latest);
         } catch (IOException | RuntimeException e) {
-            plugin.getLogger().fine("檢查更新失敗：" + e.getMessage());
+            plugin.getLogger().fine(clre20.antiAFK.config.ConsoleText.t("update-failed-reason", "reason", e.getMessage()));
             return new Result(Status.FAILED, currentVersion, null);
         }
     }

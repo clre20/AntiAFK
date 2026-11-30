@@ -30,6 +30,7 @@ public final class MessageManager {
 
     public void load() {
         YamlConfiguration cfg = YamlMerger.loadAndMerge(plugin, "messages.yml", List.of());
+        ConsoleText.bind(cfg);
         Map<String, String> s = new HashMap<>();
         Map<String, List<String>> l = new HashMap<>();
         for (String key : cfg.getKeys(true)) {

@@ -82,11 +82,11 @@ public final class ConfigManager {
                         trimmed = trimmed.substring(1);
                     }
                     if (trimmed.isEmpty() || trimmed.length() > MAX_COMMAND_LENGTH) {
-                        plugin.getLogger().warning("動作組 " + name + " 有空白或過長的指令，已略過。");
+                        plugin.getLogger().warning(ConsoleText.t("profile-bad-command", "profile", name));
                         continue;
                     }
                     if (commands.size() >= MAX_COMMANDS_PER_PROFILE) {
-                        plugin.getLogger().warning("動作組 " + name + " 指令超過 " + MAX_COMMANDS_PER_PROFILE + " 條，多的已略過。");
+                        plugin.getLogger().warning(ConsoleText.t("profile-too-many", "profile", name, "max", MAX_COMMANDS_PER_PROFILE));
                         break;
                     }
                     commands.add(trimmed);
@@ -97,7 +97,7 @@ public final class ConfigManager {
             }
         }
         if (loaded.isEmpty()) {
-            plugin.getLogger().warning("config.yml 沒有任何動作組，已建立空的 default 動作組（不會執行任何指令）。");
+            plugin.getLogger().warning(ConsoleText.t("no-profiles"));
             loaded.put("default", new ActionProfile("default", List.of(), 0));
         }
         profiles = Collections.unmodifiableMap(loaded);
@@ -106,7 +106,7 @@ public final class ConfigManager {
         defaultProfile = def == null ? "default" : def.toLowerCase(Locale.ROOT);
         if (!profiles.containsKey(defaultProfile)) {
             String first = profiles.keySet().iterator().next();
-            plugin.getLogger().warning("actions.default-profile 指定的動作組不存在，改用 " + first + "。");
+            plugin.getLogger().warning(ConsoleText.t("default-profile-missing", "profile", first));
             defaultProfile = first;
         }
 
