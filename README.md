@@ -1,6 +1,6 @@
 # AntiAFK
 
-AntiAFK 是一款專為 Paper 26.3 (標準穩定版) (Minecraft 26.1.2+) 伺服器設計的區域掛機管理插件。管理員可以用空手右鍵選取範圍，為每個範圍設定「可掛機」或「禁止掛機」，再搭配世界預設值，自由組合出「只有這裡能掛機」或「只有這裡不能掛機」的規則。玩家在禁止掛機的地方閒置過久，會先收到預警，仍不活動則自動以控制台身分執行你設定的指令（踢出、傳送、廣播等）。
+AntiAFK 是一款 Paper 26.1 以上的區域掛機管理插件。管理員可以用空手右鍵選取範圍，為每個範圍設定「可掛機」或「禁止掛機」，再搭配世界預設值，自由組合出「只有這裡能掛機」或「只有這裡不能掛機」的規則。玩家在禁止掛機的地方閒置過久，會先收到預警，仍不活動則自動以控制台身分執行你設定的指令（踢出、傳送、廣播等）。
 
 
 > **版本檢查提示**：若伺服器有安裝 [HttpHub](https://github.com/clre20/HttpHub)，本插件自動由 HttpHub 集中處理版本檢查與管理員登入通知，避免各插件自開連線與背景執行緒。
@@ -137,13 +137,13 @@ actions:
 
 範圍與世界預設值儲存在 `plugins/AntiAFK/regions.yml`，請用指令或 GUI 修改。
 
+---
 
 # AntiAFK
 
+AntiAFK is a region-based AFK control plugin for Paper 26.1+. Admins select areas by right-clicking blocks with an empty hand, mark each area as "AFK allowed" or "AFK denied", and combine them with a per-world default to build rules such as "AFK only here" or "no AFK only here". Players who idle too long where AFK is denied first get a warning; if they stay inactive, the plugin runs your commands as the console (kick, teleport, broadcast and so on).
 
-> **Update Checker**: When [HttpHub](https://github.com/clre20/HttpHub) is installed, update checks and operator login alerts are handled centrally by HttpHub via virtual threads, preventing redundant background connections.
-
-AntiAFK is a region-based AFK control plugin for Paper 26.3 (標準穩定版) (Minecraft 26.1.2+) servers. Administrators select areas by right-clicking blocks with an empty hand, mark each area as "AFK allowed" or "AFK denied", and combine them with a per-world default to build rules such as "AFK only here" or "no AFK only here". Players who idle too long in a denied area first receive a warning; if they stay inactive, the plugin runs your configured commands as the console (kick, teleport, broadcast, and so on).
+> **Update Checker**: When [HttpHub](https://github.com/clre20/HttpHub) is installed, update checks and admin join notices are handled centrally by HttpHub, so each plugin doesn't open its own connections and background threads.
 
 ## Features
 
@@ -209,3 +209,70 @@ The primary command for this plugin is `/antiafk`.
 > Command Alias: `/aafk` is an alias for `/antiafk`.
 >
 > `antiafk.*` grants every permission above. OPs have `antiafk.bypass` by default — test with a non-OP account or remove that permission with a permissions plugin.
+
+## Usage Examples
+
+### 1. No AFK anywhere in the world except the AFK room
+1. Set the world default to deny:
+   ```bash
+   /antiafk world deny
+   ```
+2. Enter selection mode and right-click two opposite corner blocks of the AFK room with an empty hand:
+   ```bash
+   /antiafk select
+   ```
+3. Create an AFK-allowed region:
+   ```bash
+   /antiafk create afk_room allow
+   ```
+
+### 2. AFK allowed everywhere except one area
+```bash
+/antiafk world allow
+/antiafk select
+/antiafk create boss_arena deny
+```
+
+### 3. A large allowed area with a small denied area inside (overlap)
+```bash
+/antiafk create town allow 0
+/antiafk create town_shop deny 10
+```
+`town_shop` has the higher priority, so AFK is denied in the shop and allowed in the rest of the town.
+
+### 4. Custom action profile
+Add to `config.yml`:
+```yaml
+actions:
+  profiles:
+    to_spawn:
+      commands:
+        - "minecraft:tp %player% 0 80 0"
+        - "tellraw %player% {\"text\":\"You were sent back to spawn for being AFK\"}"
+      repeat-interval: 0
+```
+Reload and assign it to a region:
+```bash
+/antiafk reload
+/antiafk set boss_arena profile to_spawn
+```
+
+## Configuration
+
+| Key | Description | Default |
+| :--- | :--- | :--- |
+| `afk.afk-time` | Seconds idle before the warning | `300` |
+| `afk.action-delay` | Seconds after the warning before commands run | `60` |
+| `afk.check-interval-ticks` | Check frequency (ticks) | `20` |
+| `afk.min-rotation` | Degrees of camera rotation that count as activity | `0.5` |
+| `afk.count-chat` / `afk.count-commands` | Whether chat / commands count as activity | `true` |
+| `afk.warning.title` / `chat` / `cancel-message` | Warning title, warning message, cancel message | `true` |
+| `worlds.default-mode` | Default for worlds that were never set | `allow` |
+| `regions.max-per-world` | Max regions per world | `100` |
+| `regions.auto-save-seconds` | Region data write interval | `60` |
+| `gui.time-step` | Seconds added or removed per GUI click | `30` |
+| `actions.default-profile` | Default action profile | `default` |
+| `update-checker.check-on-startup` | Check for updates on startup | `true` |
+| `update-checker.notify-on-join` | Notify admins on join | `true` |
+
+Regions and world defaults are stored in `plugins/AntiAFK/regions.yml`; change them with commands or the GUI.
