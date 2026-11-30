@@ -60,7 +60,7 @@ public final class AntiAFK extends JavaPlugin {
         afkManager.start();
 
         if (getServer().getPluginManager().isPluginEnabled("HttpHub") && clre20.httpHub.api.HttpHubAPI.isAvailable()) {
-            clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, "clre20/AntiAFK", getPluginMeta().getVersion(), "antiafk.version", null);
+            if (configManager.isUpdateCheckOnStartup()) clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, "clre20/AntiAFK", getPluginMeta().getVersion(), "antiafk.version", null);
         } else if (configManager.isUpdateCheckOnStartup()) {
             updateChecker.checkOnStartup();
         }

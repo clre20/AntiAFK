@@ -25,7 +25,9 @@ public final class UpdateListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
-        if (!plugin.getConfigManager().isUpdateNotifyOnJoin()) {
+        // 有 HttpHub 時由它統一提醒，避免重複；關閉檢查更新時也不提醒
+        if (!plugin.getConfigManager().isUpdateNotifyOnJoin() || !plugin.getConfigManager().isUpdateCheckOnStartup()
+                || plugin.getServer().getPluginManager().isPluginEnabled("HttpHub")) {
             return;
         }
         Player player = event.getPlayer();

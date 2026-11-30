@@ -1,16 +1,8 @@
 package clre20.antiAFK.update;
 
 import clre20.antiAFK.AntiAFK;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -28,7 +20,6 @@ public final class UpdateChecker {
 
     public static final String REPO = "clre20/AntiAFK";
     public static final String RELEASES_URL = "https://github.com/" + REPO + "/releases";
-    private static final String API_URL = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final long CACHE_MS = 10L * 60L * 1000L;
     private static final int MAX_BODY_BYTES = 256 * 1024;
     private static final int TIMEOUT_MS = 5000;
@@ -132,63 +123,20 @@ public final class UpdateChecker {
         });
     }
 
+    /** 讀 github.com 的轉址取得最新版本（不走 API，不受每小時 60 次限制）；已在背景執行緒。 */
     private Result request() {
-        HttpURLConnection conn = null;
         try {
-            conn = (HttpURLConnection) URI.create(API_URL).toURL().openConnection();
-            conn.setConnectTimeout(TIMEOUT_MS);
-            conn.setReadTimeout(TIMEOUT_MS);
-            conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("Accept", "application/vnd.github+json");
-            conn.setRequestProperty("User-Agent", "AntiAFK/" + currentVersion);
-            int code = conn.getResponseCode();
-            if (code == 404) {
+            String latest = UpdateLookup.latestNow(REPO, "AntiAFK/" + currentVersion);
+            if (latest == null) {
                 return new Result(Status.NO_RELEASE, currentVersion, null);
             }
-            if (code != 200) {
-                plugin.getLogger().fine("GitHub API 回應 " + code);
-                return new Result(Status.FAILED, currentVersion, null);
-            }
-            String body;
-            try (InputStream in = conn.getInputStream()) {
-                body = readLimited(in);
-            }
-            JsonElement root = JsonParser.parseString(body);
-            if (!root.isJsonObject()) {
-                return new Result(Status.FAILED, currentVersion, null);
-            }
-            JsonObject obj = root.getAsJsonObject();
-            JsonElement tag = obj.get("tag_name");
-            if (tag == null || !tag.isJsonPrimitive()) {
-                return new Result(Status.FAILED, currentVersion, null);
-            }
-            String latest = stripV(tag.getAsString());
-            int cmp = compare(stripV(currentVersion), latest);
+            int cmp = UpdateLookup.compare(currentVersion, latest);
             Status status = cmp < 0 ? Status.OUTDATED : cmp > 0 ? Status.DEV_BUILD : Status.UP_TO_DATE;
             return new Result(status, currentVersion, latest);
         } catch (IOException | RuntimeException e) {
             plugin.getLogger().fine("檢查更新失敗：" + e.getMessage());
             return new Result(Status.FAILED, currentVersion, null);
-        } finally {
-            if (conn != null) {
-                conn.disconnect();
-            }
         }
-    }
-
-    private static String readLimited(InputStream in) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        int total = 0;
-        int n;
-        while ((n = in.read(buf)) != -1) {
-            total += n;
-            if (total > MAX_BODY_BYTES) {
-                throw new IOException("回應內容過大");
-            }
-            out.write(buf, 0, n);
-        }
-        return out.toString(StandardCharsets.UTF_8);
     }
 
     static String stripV(String version) {
