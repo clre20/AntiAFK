@@ -366,6 +366,35 @@ public final class AntiAFKCommand implements CommandExecutor, TabCompleter {
                 "region", where, "mode", plugin.getGuiManager().modeText(zone.mode()),
                 "idle", String.valueOf(plugin.getAfkManager().getIdleSeconds(target.getUniqueId())),
                 "bypass", msg.raw(target.hasPermission("antiafk.bypass") ? "state.on" : "state.off"));
+
+        if (!plugin.getConfigManager().getTrackerSettings().patternEnabled()) {
+            return;
+        }
+        // 行為偵測看「這個位置的掛機時間」這段區間
+        int afkSeconds = zone.region() != null && zone.region().getAfkTime() != clre20.antiAFK.region.Region.USE_GLOBAL_TIME
+                ? zone.region().getAfkTime() : plugin.getConfigManager().getAfkTimeSeconds();
+        clre20.antiAFK.afk.PatternDetector.Result r = plugin.getTracker()
+                .pattern(target.getUniqueId(), System.currentTimeMillis(), afkSeconds * 1000L);
+        if (!r.enough()) {
+            msg.send(sender, "check.pattern-collecting");
+            return;
+        }
+        String result = msg.raw(r.afk() ? "check.pattern-afk" : r.suspicious() ? "check.pattern-suspicious" : "check.pattern-ok");
+        org.bukkit.entity.Player partner = r.syncWith() == null ? null : plugin.getServer().getPlayer(r.syncWith());
+        msg.send(sender, "check.pattern", "score", String.valueOf(r.score()), "threshold", String.valueOf(r.threshold()),
+                "location", String.valueOf(Math.round(r.location() * 100)),
+                "mechanical", String.valueOf(Math.round(r.mechanical() * 100)), "result", result);
+        msg.send(sender, "check.pattern-detail", "revisit", String.valueOf(Math.round(r.revisit() * 100)),
+                "passive", String.valueOf(Math.round(r.passive() * 100)), "teleports", String.valueOf(r.teleports()),
+                "kinds", String.valueOf(r.kinds()), "actions", String.valueOf(r.actions()),
+                "regularity", Double.isNaN(r.cv()) ? "-" : String.format(Locale.ROOT, "%.2f", r.cv()),
+                "sequence", String.valueOf(Math.round(r.sequence() * 100)),
+                "sync", String.valueOf(Math.round(r.sync() * 100)),
+                "partner", partner == null ? "-" : partner.getName(),
+                "interactions", String.valueOf(r.interactions()));
+        long window = plugin.getTracker().afkWindow(target.getUniqueId(), afkSeconds * 1000L) / 1000L;
+        msg.send(sender, "check.round", "window", String.valueOf(window),
+                "challenge", msg.raw(plugin.getChallenge().active(target.getUniqueId()) ? "state.on" : "state.off"));
     }
 
     private void handleVersion(CommandSender sender) {

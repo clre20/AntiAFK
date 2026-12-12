@@ -24,13 +24,19 @@ import java.util.logging.Level;
 /**
  * 掛機偵測核心。
  * <p>
- * 事件只更新「最後活動時間」（成本極低）；判定、預警、執行指令都集中在一個低頻排程（預設每秒一次）。
+ * 「有沒有在玩」由 {@link AfkTracker} 判斷（與 OnlineReward 相同的算法）；
+ * 這裡只負責範圍判斷、預警與執行指令，集中在一個低頻排程（預設每秒一次）。
  */
 public final class AfkManager {
 
     public static final String BYPASS_PERMISSION = "antiafk.bypass";
     /** 一般 Java 版名稱，以及 Floodgate 常見的 . 前綴 */
     private static final java.util.regex.Pattern SAFE_NAME = java.util.regex.Pattern.compile("\\.?[A-Za-z0-9_]{1,16}");
+
+    /** 行為偵測重新判斷的間隔 */
+    private static final long PATTERN_RECHECK_MS = 5000L;
+    /** 抽查失敗後多久內不再抽查（直接預警） */
+    private static final long CHALLENGE_FAIL_MS = 600_000L;
 
     private final AntiAFK plugin;
     private final Map<UUID, AfkState> states = new ConcurrentHashMap<>();
@@ -64,70 +70,17 @@ public final class AfkManager {
         }
     }
 
-    public void trackOnlinePlayers() {
-        long now = System.currentTimeMillis();
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            states.putIfAbsent(p.getUniqueId(), new AfkState(now));
-        }
-    }
-
     public void track(UUID uuid) {
-        states.put(uuid, new AfkState(System.currentTimeMillis()));
+        states.put(uuid, new AfkState());
     }
 
     public void untrack(UUID uuid) {
         states.remove(uuid);
     }
 
-    // ------------------------------------------------------------------ 活動記錄
-
-    /** 任何執行緒皆可呼叫 */
-    public void markActivity(UUID uuid) {
-        AfkState state = states.get(uuid);
-        if (state != null) {
-            state.lastActivity = System.currentTimeMillis();
-        }
-    }
-
-    /**
-     * 主執行緒呼叫：視角變化超過門檻才算活動。與「上次算作活動時」的視角比較，
-     * 因此慢慢轉動也會累積觸發，而微小抖動不會。
-     */
-    public void handleRotation(UUID uuid, float yaw, float pitch) {
-        AfkState state = states.get(uuid);
-        if (state == null) {
-            return;
-        }
-        if (!state.hasOrientation) {
-            state.lastYaw = yaw;
-            state.lastPitch = pitch;
-            state.hasOrientation = true;
-            return;
-        }
-        float min = plugin.getConfigManager().getMinRotation();
-        float dYaw = Math.abs(wrap(yaw - state.lastYaw));
-        float dPitch = Math.abs(pitch - state.lastPitch);
-        if (dYaw >= min || dPitch >= min) {
-            state.lastYaw = yaw;
-            state.lastPitch = pitch;
-            state.lastActivity = System.currentTimeMillis();
-        }
-    }
-
-    private static float wrap(float angle) {
-        float a = angle % 360.0f;
-        if (a >= 180.0f) {
-            a -= 360.0f;
-        } else if (a < -180.0f) {
-            a += 360.0f;
-        }
-        return a;
-    }
-
     /** 給 /antiafk check 使用：玩家已閒置的秒數 */
     public long getIdleSeconds(UUID uuid) {
-        AfkState state = states.get(uuid);
-        return state == null ? 0L : (System.currentTimeMillis() - state.lastActivity) / 1000L;
+        return plugin.getTracker().idleMillis(uuid, System.currentTimeMillis()) / 1000L;
     }
 
     // ------------------------------------------------------------------ 判定
@@ -135,6 +88,7 @@ public final class AfkManager {
     private void tick() {
         ConfigManager cfg = plugin.getConfigManager();
         RegionManager regions = plugin.getRegionManager();
+        AfkTracker tracker = plugin.getTracker();
         long now = System.currentTimeMillis();
         long actionDelayMs = cfg.getActionDelaySeconds() * 1000L;
 
@@ -143,23 +97,7 @@ public final class AfkManager {
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID uuid = player.getUniqueId();
-            AfkState state = states.get(uuid);
-            if (state == null) {
-                state = new AfkState(now);
-                states.put(uuid, state);
-                continue;
-            }
-
-            long lastActivity = state.lastActivity;
-
-            // 已預警或已執行後，玩家恢復活動 → 重置
-            if (state.stage != AfkState.Stage.NORMAL && lastActivity > state.stageStart) {
-                if (state.stage == AfkState.Stage.WARNED && cfg.isCancelMessage()) {
-                    plugin.getMessageManager().send(player, "afk.cancelled");
-                }
-                state.reset();
-                continue;
-            }
+            AfkState state = states.computeIfAbsent(uuid, k -> new AfkState());
 
             if (player.hasPermission(BYPASS_PERMISSION)) {
                 state.reset();
@@ -171,23 +109,46 @@ public final class AfkManager {
                     loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
 
             if (zone.mode() == ZoneMode.ALLOW) {
-                // 走進可掛機區：靜默取消（閒置時間不歸零）
-                state.reset();
+                // 走進可掛機區：暫停倒數但不重置，避免「快被處置就躲回家、再回來重新計時」；
+                // 只有真的恢復活動才取消
+                if (state.stage != AfkState.Stage.NORMAL
+                        && tracker.idleMillis(uuid, now) < tracker.afkWindow(uuid, state.windowMs)
+                        && !patternAfk(tracker, state, uuid, now, state.windowMs)) {
+                    if (state.stage == AfkState.Stage.WARNED && cfg.isCancelMessage()) {
+                        plugin.getMessageManager().send(player, "afk.cancelled");
+                    }
+                    state.reset();
+                    tracker.reroll(uuid);
+                }
                 continue;
             }
 
             Region region = zone.region();
             int afkSeconds = region != null && region.getAfkTime() != Region.USE_GLOBAL_TIME
                     ? region.getAfkTime() : cfg.getAfkTimeSeconds();
-            long idle = now - lastActivity;
+            long windowMs = afkSeconds * 1000L;
+            // 閒置時間每一輪隨機浮動；行為偵測可疑時先抽查
+            boolean afk = tracker.idleMillis(uuid, now) >= tracker.afkWindow(uuid, windowMs)
+                    || patternAfkChecked(player, cfg, tracker, state, now, windowMs);
+
+            // 已預警或已執行後，不再判定為掛機（有在玩、或行為偵測不再成立）→ 重置
+            if (!afk) {
+                if (state.stage != AfkState.Stage.NORMAL) {
+                    if (state.stage == AfkState.Stage.WARNED && cfg.isCancelMessage()) {
+                        plugin.getMessageManager().send(player, "afk.cancelled");
+                    }
+                    state.reset();
+                    tracker.reroll(uuid);
+                }
+                continue;
+            }
 
             switch (state.stage) {
                 case NORMAL -> {
-                    if (idle >= afkSeconds * 1000L) {
-                        state.stage = AfkState.Stage.WARNED;
-                        state.stageStart = now;
-                        sendWarning(player, cfg);
-                    }
+                    state.stage = AfkState.Stage.WARNED;
+                    state.stageStart = now;
+                    state.windowMs = windowMs;
+                    sendWarning(player, cfg);
                 }
                 case WARNED -> {
                     if (now - state.stageStart >= actionDelayMs) {
@@ -223,6 +184,54 @@ public final class AfkManager {
                 execute(action);
             }
         }
+    }
+
+    /** 行為偵測每 PATTERN_RECHECK_MS 才重新判斷一次，其餘時間沿用上次結果。 */
+    private static boolean patternAfk(AfkTracker tracker, AfkState state, UUID uuid, long now, long windowMs) {
+        if (now >= state.patternNextAt) {
+            state.patternAfk = tracker.patternAfk(uuid, now, windowMs);
+            state.patternNextAt = now + PATTERN_RECHECK_MS;
+        }
+        return state.patternAfk;
+    }
+
+    /**
+     * 行為偵測判定掛機時：已預警的直接算；開啟抽查時先抽查，抽查中與通過後一段時間不算，失敗才算。
+     */
+    private boolean patternAfkChecked(Player player, ConfigManager cfg, AfkTracker tracker, AfkState state,
+                                      long now, long windowMs) {
+        UUID uuid = player.getUniqueId();
+        if (!patternAfk(tracker, state, uuid, now, windowMs)) {
+            return false;
+        }
+        AfkTracker.Settings s = cfg.getTrackerSettings();
+        if (state.stage != AfkState.Stage.NORMAL || !s.challengeEnabled() || now < state.challengeFailedUntil) {
+            return true;
+        }
+        if (now < state.challengePassedUntil) {
+            return false;
+        }
+        Challenge challenge = plugin.getChallenge();
+        if (!challenge.active(uuid)) {
+            challenge.start(player, s.challengeTimeoutMs(), () -> {
+                // 通過：重新收集行為資料，這段時間內不再因行為偵測處置
+                AfkState st = states.get(uuid);
+                tracker.resetPattern(uuid);
+                tracker.reroll(uuid);
+                if (st != null) {
+                    long t = System.currentTimeMillis();
+                    st.patternAfk = false;
+                    st.patternNextAt = 0L;
+                    st.challengePassedUntil = t + windowMs;
+                }
+            }, () -> {
+                AfkState st = states.get(uuid);
+                if (st != null) {
+                    st.challengeFailedUntil = System.currentTimeMillis() + CHALLENGE_FAIL_MS;
+                }
+            });
+        }
+        return false;
     }
 
     private void sendWarning(Player player, ConfigManager cfg) {

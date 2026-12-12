@@ -21,6 +21,7 @@ permissions:
       antiafk.reload: true
       antiafk.version: true
       antiafk.bypass: true
+      antiafk.cooldown.bypass: true
   antiafk.admin:
     description: 管理範圍、世界預設、開啟管理介面
     default: op
@@ -33,3 +34,8 @@ permissions:
   antiafk.bypass:
     description: 不受掛機限制
     default: op
+  antiafk.cooldown.bypass:
+    description: 不受指令冷卻限制
+    default: op
+
+softdepend: [ HttpHub ]

@@ -19,9 +19,9 @@ placeholder:
   no-region: "世界預設"
 
 afk:
-  warning-chat: "&e你已經掛機太久了！&f{seconds} &e秒內沒有轉動視角或發言就會被處置。"
+  warning-chat: "&e系統判定你可能在掛機，&f{seconds} &e秒內恢復正常遊玩就不會被處置。"
   warning-title: "&c禁止掛機"
-  warning-subtitle: "&e{seconds} 秒內請轉動視角"
+  warning-subtitle: "&e{seconds} 秒內請恢復正常遊玩"
   cancelled: "&a偵測到活動，已取消掛機處置。"
 
 select:
@@ -56,6 +56,28 @@ info:
 
 check:
   result: "&e{player} &7位於 &f{world} &7/ &f{region}&7：{mode}&7，已閒置 &f{idle} &7秒，豁免：{bypass}"
+  pattern: "&7可疑分數 &e{score}&7/{threshold}（位置 &e{location}% &7× 機械 &e{mechanical}%&7）→ {result}"
+  pattern-detail: "&8重複經過 {revisit}% 被動 {passive}% 傳送 {teleports} 次｜動作 {kinds} 種 {actions} 次 規律度 {regularity} 循環 {sequence}% 同步 {sync}%（{partner}）｜互動方塊 {interactions}"
+  round: "&8這一輪的掛機時間 {window} 秒，抽查中：{challenge}"
+  pattern-collecting: "&7行為偵測：資料收集中（上線時間還不夠）"
+  pattern-ok: "&a正常"
+  pattern-suspicious: "&e位置可疑，但動作正常"
+  pattern-afk: "&c判定為機關掛機"
+
+challenge:
+  title: "&e抽查"
+  chat: "&e抽查：請在 &f{seconds} &e秒內{action}&e，確認你不是在掛機。"
+  sneak: "&f蹲下兩次"
+  jump: "&f跳兩下"
+  look-up: "&f抬頭看天空"
+  look-down: "&f低頭看腳下"
+  passed: "&a抽查通過，謝謝配合！"
+  failed: "&c抽查逾時。"
+
+cooldown:
+  blocked: "&c/{command} 還要等 &f{seconds} &c秒才能再用。"
+  # 連續使用讓冷卻加長時提示（留空 = 不提示）
+  escalated: "&e你連續使用 /{command}，下次要等 &f{seconds} &e秒。"
 
 command:
   no-permission: "&c你沒有權限使用這個指令。"
@@ -184,6 +206,7 @@ console:
   yaml-filled: "{file} 已自動補上缺少的項目"
   yaml-save-failed: "無法寫回 {file}"
   yaml-builtin-unreadable: "無法讀取內建的 {file}"
+  cooldown-invalid: "command-cooldown.commands 的 {command} 名稱或秒數無效，已略過"
   region-invalid: "regions.yml 的範圍 {region} 名稱或格式無效，已略過"
   region-no-coords: "regions.yml 的範圍 {region} 缺少座標，已略過"
   regions-loaded: "已載入 {count} 個範圍"

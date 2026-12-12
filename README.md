@@ -12,14 +12,25 @@ AntiAFK 是一款 Paper 26.1 以上的區域掛機管理插件。管理員可以
   * 每個範圍只設定「範圍內」可掛或不可掛，可建立多個範圍。
   * 範圍重疊時依「優先度」決定，數字大的優先。
   * 例：世界預設禁止掛機，A 區設可掛、B 區設禁止 → A 可掛、B 不可掛、其他地方不可掛。
-* **防掛機機的判定方式**：
-  * 只有「轉動視角」才算活動，水流、礦車、活塞推動等位置變化一律不算。
-  * 視角需轉動超過門檻（預設 0.5 度）才算，微小抖動不算；慢慢轉動會累積計算。
-  * 聊天與輸入指令可在 `config.yml` 選擇是否算活動。
+* **防掛機機的判定方式**（與 [OnlineReward](https://github.com/clre20/OnlineReward) 相同的算法）：
+  * 算在玩：按鍵改變（走、跳、蹲、衝刺）、點背包或容器裡的物品；聊天、打指令、轉視角可在 `config.yml` 選擇是否算。
+  * 不算：被水流沖、墜落、被推、騎乘、空中揮手、點方塊或實體；掛機池與墜落機關無效。
+  * 轉視角開啟時，要累積轉動 30 度以上才算一次，在水裡、墜落、騎乘、剛傳送後的轉動仍然不算。
+  * **傳送防護**：抓「巨集定時打 `/home`、`/warp`、`/tp` 或點選單傳送」來假裝在玩。傳送前幾秒內那一串打指令、點背包、聊天都不算，剛傳送到的位置也不算新地方。
+  * **可疑分數**：把多個訊號合成 0~100 分（位置可疑度 × 動作機械度），達到門檻就算掛機。抓得到機關＋連點器、重複播放錄好的操作、同一個巨集同步控制多個分身；在很多不同方塊上挖、放、攻擊會降低分數，種田、蓋房子的人不會被誤判。
+  * **門檻浮動**：每位玩家每一輪的掛機時間、分數門檻、指令冷卻都會隨機浮動，巨集抓不到確切的門檻。
+  * **抽查**：分數可疑時，先要求玩家在時限內做一個隨機動作（蹲兩下、跳兩下、抬頭、低頭），做到就算真人，做不到才預警。
+  * 玩家看不到判定依據；管理員用 `/antiafk check <玩家>` 可以看到每一項數值與同步的對象。
+* **指令冷卻**：
+  * 在 `config.yml` 列出指令與基本秒數（預設 5 秒），用過後要等冷卻結束才能再用，冷卻中會提示剩幾秒。
+  * 連續使用會越等越久（預設 5、10、20、40… 秒，最多 300 秒）；停用一段時間就恢復，偶爾使用的玩家不受影響，被擋下的嘗試也不會加長冷卻。
+  * 自動對應前綴與別名（設定 `home`，打 `/essentials:home`、`/ehome` 也算）。
+  * 擁有 `antiafk.cooldown.bypass` 權限者不受限制。
 * **兩階段處置**：
   * 閒置達設定時間（預設 5 分鐘）→ 標題 + 聊天預警。
   * 預警後再過設定時間（預設 1 分鐘）仍在掛機 → 執行動作組的指令。
   * 預警期間恢復活動會自動取消；可選擇持續掛機時每隔一段時間重複執行。
+  * 預警後走進可掛機區只會暫停倒數，回來後接著算，無法用「快被處置就回家、再回來」重新計時。
 * **動作組（Action Profiles）**：
   * 在 `config.yml` 自訂多組指令，每個範圍可指定使用哪一組。
   * 支援變數 `%player%`、`%uuid%`、`%region%`、`%world%`。
@@ -60,15 +71,16 @@ AntiAFK 是一款 Paper 26.1 以上的區域掛機管理插件。管理員可以
 | `/antiafk info <名稱>` | 查看範圍資訊 | 遊戲內 / 控制台 | `antiafk.admin` | OP |
 | `/antiafk tp <名稱>` | 傳送到範圍中心地表 | 僅限玩家 | `antiafk.admin` | OP |
 | `/antiafk world <allow\|deny\|reset> [世界]` | 設定世界預設值（reset 改回 `config.yml` 的 `worlds.default-mode`） | 遊戲內 / 控制台 | `antiafk.admin` | OP |
-| `/antiafk check [玩家]` | 查看玩家所在位置的判定、閒置秒數與是否豁免 | 遊戲內 / 控制台 | `antiafk.admin` | OP |
+| `/antiafk check [玩家]` | 查看玩家所在位置的判定、閒置秒數、是否豁免與行為偵測數值 | 遊戲內 / 控制台 | `antiafk.admin` | OP |
 | `/antiafk gui` | 開啟箱子 UI 管理介面 | 僅限玩家 | `antiafk.admin` | OP |
 | `/antiafk reload` | 重新載入 `config.yml` 與 `messages.yml` | 遊戲內 / 控制台 | `antiafk.reload` | OP |
 | `/antiafk version` | 檢查更新 | 遊戲內 / 控制台 | `antiafk.version` | OP |
 | — | 不受掛機限制 | — | `antiafk.bypass` | OP |
+| — | 不受指令冷卻限制 | — | `antiafk.cooldown.bypass` | OP |
 
 > 指令別名：`/aafk` 等同 `/antiafk`。
 >
-> `antiafk.*` 包含以上所有權限。OP 預設擁有 `antiafk.bypass`，測試掛機效果時請用非 OP 帳號，或用權限插件拿掉該權限。
+> `antiafk.*` 包含以上所有權限。OP 預設擁有 `antiafk.bypass` 與 `antiafk.cooldown.bypass`，測試掛機或冷卻效果時請用非 OP 帳號，或用權限插件拿掉該權限。
 
 ## 使用範例
 
@@ -124,14 +136,22 @@ actions:
 | `afk.afk-time` | 閒置多少秒後預警 | `300` |
 | `afk.action-delay` | 預警後再過多少秒執行指令 | `60` |
 | `afk.check-interval-ticks` | 檢查頻率（tick） | `20` |
-| `afk.min-rotation` | 視角轉動超過幾度才算活動 | `0.5` |
-| `afk.count-chat` / `afk.count-commands` | 聊天 / 指令是否算活動 | `true` |
+| `afk.count-looking` / `afk.look-threshold` | 轉視角是否算活動 / 累積轉幾度算一次 | `false` / `30` |
+| `afk.count-chat` / `afk.count-commands` | 聊天 / 指令是否算活動 | `true` / `false` |
+| `afk.teleport-guard.enabled` / `window-seconds` | 傳送防護開關 / 傳送前幾秒內的動作不算 | `true` / `5` |
+| `afk.time-jitter` | 掛機時間每輪隨機浮動 ±% | `20` |
+| `afk.pattern-detection.score-threshold` / `score-jitter` | 可疑分數門檻 / 每輪浮動 | `60` / `10` |
+| `afk.challenge.enabled` / `timeout-seconds` | 抽查開關 / 時限 | `true` / `30` |
 | `afk.warning.title` / `chat` / `cancel-message` | 預警標題、預警訊息、取消訊息 | `true` |
 | `worlds.default-mode` | 沒設定過的世界的預設值 | `allow` |
 | `regions.max-per-world` | 每個世界的範圍上限 | `100` |
 | `regions.auto-save-seconds` | 範圍資料寫入間隔 | `60` |
 | `gui.time-step` | GUI 每次加減的秒數 | `30` |
 | `actions.default-profile` | 預設動作組 | `default` |
+| `command-cooldown.enabled` | 指令冷卻開關 | `true` |
+| `command-cooldown.multiplier` / `max-seconds` / `grace-seconds` | 連續使用時的倍數 / 最長冷卻 / 幾秒內再用算連續 | `2.0` / `300` / `30` |
+| `command-cooldown.jitter` | 每次冷卻隨機浮動 ±% | `20` |
+| `command-cooldown.commands` | 指令名稱: 基本冷卻秒數 | `home: 5` 等 |
 | `update-checker.check-on-startup` | 啟動時檢查更新 | `true` |
 | `update-checker.notify-on-join` | 管理員登入提醒 | `true` |
 
@@ -152,14 +172,25 @@ AntiAFK is a region-based AFK control plugin for Paper 26.1+. Admins select area
   * Each region only defines whether AFK is allowed inside it; you can create as many as you need.
   * Overlapping regions are resolved by priority — the higher number wins.
   * Example: world default deny, region A allow, region B deny → A allowed, B denied, everywhere else denied.
-* **AFK-machine-proof detection**:
-  * Only camera rotation counts as activity; being pushed by water, minecarts, or pistons does not.
-  * Rotation must exceed a threshold (0.5° by default), so tiny jitter is ignored while slow turning still accumulates.
-  * Chat and commands can optionally count as activity.
+* **AFK-machine-proof detection** (same algorithm as [OnlineReward](https://github.com/clre20/OnlineReward)):
+  * Counts as playing: key input changes (move, jump, sneak, sprint) and clicking items in inventories; chat, commands and camera movement are optional.
+  * Doesn't count: being carried by water, falling, being pushed, riding, swinging at air, clicking blocks or entities.
+  * With camera movement enabled, it must add up to 30° to count, and turning while in water, falling, riding or right after a teleport still doesn't count.
+  * **Teleport guard**: catches macros that run `/home`, `/warp`, `/tp` or click teleport menus on a timer. The commands, clicks and chat right before a teleport don't count, and the place you land doesn't count as a new location.
+  * **Suspicion score**: several signals combine into a 0–100 score (location × mechanical). It catches machine + auto-clicker setups, replayed recorded inputs, and one macro driving several alts in sync; interacting with many different blocks lowers it, so farmers and builders aren't flagged.
+  * **Randomized thresholds**: each player's AFK time, score threshold and command cooldowns vary randomly every round, so macros can't time around them.
+  * **Spot checks**: when the score is suspicious, the player is first asked to do a random action (sneak twice, jump twice, look up, look down) within a time limit; only failing leads to a warning.
+  * Players never see why; admins see every value and the synced partner with `/antiafk check <player>`.
+* **Command cooldowns**:
+  * List commands and base seconds in `config.yml` (5 by default); after use, the command is blocked until the cooldown ends.
+  * Repeated use escalates the cooldown (5, 10, 20, 40… seconds by default, up to 300); it resets after a break, so occasional users are unaffected, and blocked attempts don't extend it.
+  * Namespaces and aliases are matched (`home` also covers `/essentials:home` and `/ehome`).
+  * Players with `antiafk.cooldown.bypass` are exempt.
 * **Two-stage handling**:
   * Idle for the configured time (5 minutes by default) → title + chat warning.
   * Still idle after the action delay (1 minute by default) → the action profile's commands run.
   * Activity during the warning cancels it; commands can optionally repeat while the player stays idle.
+  * Entering an allowed area after a warning only pauses the countdown; it resumes on return, so hopping home and back doesn't reset it.
 * **Action profiles**:
   * Define multiple command sets in `config.yml` and assign one per region.
   * Placeholders: `%player%`, `%uuid%`, `%region%`, `%world%`.
@@ -200,15 +231,16 @@ The primary command for this plugin is `/antiafk`.
 | `/antiafk info <name>` | Show region details | In-game / Console | `antiafk.admin` | OP |
 | `/antiafk tp <name>` | Teleport to the surface at the region center | Player only | `antiafk.admin` | OP |
 | `/antiafk world <allow\|deny\|reset> [world]` | Set a world's default (reset returns to `worlds.default-mode`) | In-game / Console | `antiafk.admin` | OP |
-| `/antiafk check [player]` | Show a player's zone result, idle seconds, and bypass status | In-game / Console | `antiafk.admin` | OP |
+| `/antiafk check [player]` | Show a player's zone result, idle seconds, bypass status, and pattern detection values | In-game / Console | `antiafk.admin` | OP |
 | `/antiafk gui` | Open the chest GUI | Player only | `antiafk.admin` | OP |
 | `/antiafk reload` | Reload `config.yml` and `messages.yml` | In-game / Console | `antiafk.reload` | OP |
 | `/antiafk version` | Check for updates | In-game / Console | `antiafk.version` | OP |
 | — | Exempt from AFK rules | — | `antiafk.bypass` | OP |
+| — | Exempt from command cooldowns | — | `antiafk.cooldown.bypass` | OP |
 
 > Command Alias: `/aafk` is an alias for `/antiafk`.
 >
-> `antiafk.*` grants every permission above. OPs have `antiafk.bypass` by default — test with a non-OP account or remove that permission with a permissions plugin.
+> `antiafk.*` grants every permission above. OPs have `antiafk.bypass` and `antiafk.cooldown.bypass` by default — test with a non-OP account or remove that permission with a permissions plugin.
 
 ## Usage Examples
 
@@ -264,14 +296,22 @@ Reload and assign it to a region:
 | `afk.afk-time` | Seconds idle before the warning | `300` |
 | `afk.action-delay` | Seconds after the warning before commands run | `60` |
 | `afk.check-interval-ticks` | Check frequency (ticks) | `20` |
-| `afk.min-rotation` | Degrees of camera rotation that count as activity | `0.5` |
-| `afk.count-chat` / `afk.count-commands` | Whether chat / commands count as activity | `true` |
+| `afk.count-looking` / `afk.look-threshold` | Whether camera movement counts / degrees per count | `false` / `30` |
+| `afk.count-chat` / `afk.count-commands` | Whether chat / commands count as activity | `true` / `false` |
+| `afk.teleport-guard.enabled` / `window-seconds` | Teleport guard / seconds before a teleport that don't count | `true` / `5` |
+| `afk.time-jitter` | Random ±% applied to the AFK time each round | `20` |
+| `afk.pattern-detection.score-threshold` / `score-jitter` | Suspicion score threshold / random offset per round | `60` / `10` |
+| `afk.challenge.enabled` / `timeout-seconds` | Spot checks / time limit | `true` / `30` |
 | `afk.warning.title` / `chat` / `cancel-message` | Warning title, warning message, cancel message | `true` |
 | `worlds.default-mode` | Default for worlds that were never set | `allow` |
 | `regions.max-per-world` | Max regions per world | `100` |
 | `regions.auto-save-seconds` | Region data write interval | `60` |
 | `gui.time-step` | Seconds added or removed per GUI click | `30` |
 | `actions.default-profile` | Default action profile | `default` |
+| `command-cooldown.enabled` | Command cooldown switch | `true` |
+| `command-cooldown.multiplier` / `max-seconds` / `grace-seconds` | Escalation factor / longest cooldown / seconds after a cooldown that still count as repeated use | `2.0` / `300` / `30` |
+| `command-cooldown.jitter` | Random ±% applied to each cooldown | `20` |
+| `command-cooldown.commands` | Command name: base cooldown seconds | `home: 5`, … |
 | `update-checker.check-on-startup` | Check for updates on startup | `true` |
 | `update-checker.notify-on-join` | Notify admins on join | `true` |
 
